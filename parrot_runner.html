@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Parrot Runner Game</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #aee4ff;
+      font-family: Arial, sans-serif;
+    }
+    canvas {
+      display: block;
+      margin: auto;
+      background: linear-gradient(to top, #aee4ff, #ffffff);
+    }
+    #startBtn {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      padding: 20px 40px;
+      font-size: 24px;
+      font-weight: bold;
+      background: #28a745;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0px 4px 8px rgba(0,0,0,0.2);
+    }
+    #gameOverText {
+      position: absolute;
+      top: 40%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 36px;
+      font-weight: bold;
+      color: red;
+      display: none;
+    }
+    #score {
+      position: absolute;
+      top: 10px;
+      right: 20px;
+      font-size: 24px;
+      font-weight: bold;
+      color: black;
+    }
+  </style>
+</head>
+<body>
+  <div id="score">Score: 0</div>
+  <button id="startBtn">START GAME</button>
+  <div id="gameOverText">🎉 CONGRATULATIONS 🎉</div>
+  <canvas id="gameCanvas" width="900" height="400"></canvas>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const startBtn = document.getElementById("startBtn");
+    const scoreEl = document.getElementById("score");
+    const gameOverText = document.getElementById("gameOverText");
+
+    let groundY = canvas.height - 60;
+    let gravity = 0.6;
+    let jump = -12;
+    let obstacles = [];
+    let frame = 0;
+    let score = 0;
+    let speed = 6;
+    let running = false;
+    let gameOver = false;
+    let nightMode = false;
+
+    // Parrot character
+    const parrot = {
+      x: 80,
+      y: groundY - 40,
+      w: 40,
+      h: 40,
+      dy: 0,
+      jumping: false,
+      draw() {
+        ctx.fillStyle = "green";
+        ctx.beginPath();
+        ctx.arc(this.x + 20, this.y + 20, 20, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "yellow";
+        ctx.beginPath();
+        ctx.arc(this.x + 35, this.y + 15, 8, 0, Math.PI * 2);
+        ctx.fill();
+      },
+      update() {
+        this.y += this.dy;
+        this.dy += gravity;
+
+        if (this.y + this.h >= groundY) {
+          this.y = groundY - this.h;
+          this.dy = 0;
+          this.jumping = false;
+        }
+      }
+    };
+
+    // Draw cactus
+    function drawCactus(x, y, size) {
+      ctx.fillStyle = "darkgreen";
+      ctx.fillRect(x, y, size / 3, size);
+      ctx.fillRect(x - size / 3, y + size / 4, size / 3, size / 2);
+      ctx.fillRect(x + size / 3, y + size / 4, size / 3, size / 2);
+    }
+
+    function startGame() {
+      obstacles = [];
+      frame = 0;
+      score = 0;
+      speed = 6;
+      running = true;
+      gameOver = false;
+      nightMode = false;
+      scoreEl.textContent = "Score: 0";
+      gameOverText.style.display = "none";
+      startBtn.style.display = "none";
+      animate();
+    }
+
+    function spawnObstacle() {
+      let size = Math.random() * 20 + 30;
+      obstacles.push({ x: canvas.width, y: groundY - size, w: size, h: size });
+    }
+
+    function update() {
+      if (!running || gameOver) return;
+
+      frame++;
+      parrot.update();
+
+      // Increase speed with score
+      speed = 6 + Math.floor(score / 100) * 0.5;
+
+      // Day to night at 1000 score
+      if (score >= 1000) {
+        nightMode = true;
+      }
+
+      if (frame % Math.max(60, Math.floor(120 - speed * 3)) === 0) {
+        spawnObstacle();
+      }
+
+      obstacles.forEach((ob, i) => {
+        ob.x -= speed;
+
+        if (
+          parrot.x < ob.x + ob.w &&
+          parrot.x + parrot.w > ob.x &&
+          parrot.y < ob.y + ob.h &&
+          parrot.y + parrot.h > ob.y
+        ) {
+          running = false;
+          gameOver = true;
+          gameOverText.style.display = "block";
+          startBtn.style.display = "block";
+        }
+
+        if (ob.x + ob.w < 0) obstacles.splice(i, 1);
+      });
+
+      score++;
+      scoreEl.textContent = "Score: " + score;
+    }
+
+    function draw() {
+      // Background
+      if (!nightMode) {
+        ctx.fillStyle = "#aee4ff";
+      } else {
+        ctx.fillStyle = "#001d3d";
+      }
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Ground
+      ctx.fillStyle = "#654321";
+      ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+
+      parrot.draw();
+      obstacles.forEach((ob) => drawCactus(ob.x, ob.y, ob.w));
+    }
+
+    function animate() {
+      if (!running) return;
+      update();
+      draw();
+      requestAnimationFrame(animate);
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && !parrot.jumping) {
+        parrot.dy = jump;
+        parrot.jumping = true;
+      }
+    });
+
+    startBtn.addEventListener("click", startGame);
+  </script>
+</body>
+</html>
